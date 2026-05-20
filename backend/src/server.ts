@@ -13,6 +13,7 @@ import productionRoutes from './routes/productions';
 import equipmentRoutes from './routes/equipment';
 import truckRoutes from './routes/trucks';
 import reportRoutes from './routes/reports';
+import liveScanRoutes from './routes/live-scan';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3001');
@@ -25,7 +26,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -55,6 +56,7 @@ app.use('/api/productions', apiLimiter, productionRoutes);
 app.use('/api/equipment', apiLimiter, equipmentRoutes);
 app.use('/api/trucks', apiLimiter, truckRoutes);
 app.use('/api/reports', apiLimiter, reportRoutes);
+app.use('/api/live-scan', apiLimiter, liveScanRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Camera, LayoutDashboard, FolderOpen, Package, List, Menu, X, LogOut } from 'lucide-react';
+import { Camera, LayoutDashboard, FolderOpen, Package, List, Menu, X, LogOut, ScanSearch } from 'lucide-react';
 import { User } from '../types';
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/live', label: 'Live Scan', icon: ScanSearch },
   { path: '/scan', label: 'Scan', icon: Camera },
   { path: '/scans', label: 'Scans', icon: List },
   { path: '/productions', label: 'Productions', icon: FolderOpen },
@@ -108,7 +109,7 @@ export default function Layout({ user, onLogout, children }: Props) {
 
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 z-50">
         <div className="flex justify-around py-2">
-          {navItems.slice(0, 4).map((item) => {
+          {navItems.slice(0, 5).map((item) => {
             const Icon = item.icon;
             const active = location.pathname === item.path;
             return (

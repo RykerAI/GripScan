@@ -9,6 +9,7 @@ import ScanResultPage from './pages/ScanResultPage';
 import ScansListPage from './pages/ScansListPage';
 import ProductionsPage from './pages/ProductionsPage';
 import EquipmentPage from './pages/EquipmentPage';
+import LiveScanPage from './pages/LiveScanPage';
 import { User } from './types';
 
 function App() {
@@ -40,6 +41,7 @@ function App() {
       <Routes>
         <Route path="/" element={<DashboardPage user={user} />} />
         <Route path="/scan" element={<ScanPage user={user} />} />
+        <Route path="/live" element={<LiveScanPage user={user} />} />
         <Route path="/scans" element={<ScansListPage />} />
         <Route path="/scans/:id" element={<ScanResultPage user={user} />} />
         <Route path="/productions" element={<ProductionsPage user={user} />} />
