@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-950 text-gray-100 antialiased;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-grip-600 hover:bg-grip-500 text-white font-medium py-2.5 px-5 rounded-lg transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium py-2.5 px-5 rounded-lg border border-gray-700 transition-colors duration-150;
+  }
+  .input-field {
+    @apply w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2.5 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-grip-500 focus:border-transparent transition-all;
+  }
+  .card {
+    @apply bg-gray-900 border border-gray-800 rounded-xl p-5;
+  }
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+}
+
+@keyframes pulse-scan {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.scan-pulse {
+  animation: pulse-scan 2s ease-in-out infinite;
+}
+
+.camera-viewfinder {
+  background: linear-gradient(to right, #d87c34 3px, transparent 3px) 0 0,
+    linear-gradient(to right, #d87c34 3px, transparent 3px) 0 100%,
+    linear-gradient(to left, #d87c34 3px, transparent 3px) 100% 0,
+    linear-gradient(to left, #d87c34 3px, transparent 3px) 100% 100%,
+    linear-gradient(to bottom, #d87c34 3px, transparent 3px) 0 0,
+    linear-gradient(to bottom, #d87c34 3px, transparent 3px) 100% 0,
+    linear-gradient(to top, #d87c34 3px, transparent 3px) 0 100%,
+    linear-gradient(to top, #d87c34 3px, transparent 3px) 100% 100%;
+  background-repeat: no-repeat;
+  background-size: 30px 30px;
+}
