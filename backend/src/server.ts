@@ -14,6 +14,7 @@ import equipmentRoutes from './routes/equipment';
 import truckRoutes from './routes/trucks';
 import reportRoutes from './routes/reports';
 import liveScanRoutes from './routes/live-scan';
+import lyricRoutes from './routes/lyrics';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3001');
@@ -49,6 +50,12 @@ const uploadLimiter = rateLimit({
   message: { error: 'Too many scan requests. Please wait.' },
 });
 
+const lyricLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  message: { error: 'Too many analysis requests. Please wait.' },
+});
+
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/scans', apiLimiter, scanRoutes);
 app.use('/api/scans', uploadLimiter);
@@ -57,6 +64,7 @@ app.use('/api/equipment', apiLimiter, equipmentRoutes);
 app.use('/api/trucks', apiLimiter, truckRoutes);
 app.use('/api/reports', apiLimiter, reportRoutes);
 app.use('/api/live-scan', apiLimiter, liveScanRoutes);
+app.use('/api/lyrics', lyricLimiter, lyricRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

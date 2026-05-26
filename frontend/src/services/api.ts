@@ -162,6 +162,17 @@ class ApiClient {
     return this.request<any[]>(`/reports/inventory/${productionId}`);
   }
 
+  async analyzeLyrics(song: string, artist: string) {
+    return this.request<any>('/lyrics/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ song, artist }),
+    });
+  }
+
+  async getLyricIntegration() {
+    return this.request<any>('/lyrics/integration');
+  }
+
   logout() {
     this.setToken(null);
   }

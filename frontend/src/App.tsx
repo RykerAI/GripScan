@@ -10,6 +10,8 @@ import ScansListPage from './pages/ScansListPage';
 import ProductionsPage from './pages/ProductionsPage';
 import EquipmentPage from './pages/EquipmentPage';
 import LiveScanPage from './pages/LiveScanPage';
+import LyricDecoderPage from './pages/LyricDecoderPage';
+import LyricAnalysisPage from './pages/LyricAnalysisPage';
 import { User } from './types';
 
 function App() {
@@ -23,6 +25,18 @@ function App() {
           <p className="text-gray-400">Loading GripScan...</p>
         </div>
       </div>
+    );
+  }
+
+  // Public routes — accessible without authentication
+  const publicPath = window.location.pathname;
+  if (publicPath.startsWith('/lyrics')) {
+    return (
+      <Routes>
+        <Route path="/lyrics" element={<LyricDecoderPage />} />
+        <Route path="/lyrics/analysis" element={<LyricAnalysisPage />} />
+        <Route path="*" element={<Navigate to="/lyrics" replace />} />
+      </Routes>
     );
   }
 
