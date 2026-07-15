@@ -18,6 +18,11 @@ import liveScanRoutes from './routes/live-scan';
 const app = express();
 const PORT = parseInt(process.env.PORT || '3001');
 
+// Vercel (and any reverse proxy) sets X-Forwarded-For. Express must trust the
+// first proxy hop or express-rate-limit rejects every request with a
+// ValidationError, and req.ip would be the proxy rather than the client.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(compression());
 app.use(
