@@ -135,6 +135,36 @@ class ApiClient {
     return this.request<any>(`/scans/${id}`);
   }
 
+  async compareScans(baselineId: string, currentId: string) {
+    return this.request<any>(`/scans/${baselineId}/compare/${currentId}`);
+  }
+
+  async createEquipment(data: any) {
+    return this.request<any>('/equipment', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateEquipment(id: string, data: any) {
+    return this.request<any>(`/equipment/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteEquipment(id: string) {
+    return this.request<any>(`/equipment/${id}`, { method: 'DELETE' });
+  }
+
+  async barcodeLookup(code: string) {
+    return this.request<any>(`/equipment/barcode/${encodeURIComponent(code)}`);
+  }
+
+  async addItemToLibrary(itemId: string) {
+    return this.request<any>(`/scans/items/${itemId}/add-to-library`, { method: 'POST' });
+  }
+
   async verifyItem(itemId: string, verified: boolean, notes?: string) {
     return this.request<any>(`/scans/items/${itemId}/verify`, {
       method: 'PATCH',

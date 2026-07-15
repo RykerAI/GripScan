@@ -105,8 +105,13 @@ export default function ProductionsPage({ user }: Props) {
 
   return (
     <div className="pb-20 md:pb-0">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Productions</h1>
+      <div className="flex items-end justify-between mb-8 fade-up">
+        <div>
+          <p className="label-mono mb-2">
+            <span className="text-grip-500">03 /</span> SLATE
+          </p>
+          <h1 className="text-4xl md:text-5xl">Productions</h1>
+        </div>
         {canCreate && (
           <button
             onClick={() => setShowNewProd(!showNewProd)}

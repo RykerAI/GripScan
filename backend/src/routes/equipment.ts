@@ -100,4 +100,120 @@ router.post(
   }
 );
 
+// Barcode lookup — hardware scanners type into an input and submit; this
+// resolves the code to a library item instantly.
+router.get('/barcode/:code', authenticate, async (req: Request, res: Response) => {
+  try {
+    const result = await query(
+      `SELECT e.*, ec.name as category_name
+       FROM equipment e
+       LEFT JOIN equipment_categories ec ON e.category_id = ec.id
+       WHERE e.barcode = $1 OR e.serial_number = $1
+       LIMIT 1`,
+      [req.params.code]
+    );
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: 'No equipment with that barcode or serial' });
+      return;
+    }
+    res.json(result.rows[0]);
+  } catch (err: any) {
+    console.error('Barcode lookup error:', err.message);
+    res.status(500).json({ error: 'Barcode lookup failed' });
+  }
+});
+
+const updateEquipmentSchema = createEquipmentSchema.partial();
+
+router.patch(
+  '/:id',
+  authenticate,
+  authorize('admin', 'supervisor'),
+  validate(updateEquipmentSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const d = req.body;
+      const fields: Record<string, any> = {
+        name: d.name,
+        category_id: d.categoryId,
+        brand: d.brand,
+        model: d.model,
+        serial_number: d.serialNumber,
+        barcode: d.barcode,
+        rental_house: d.rentalHouse,
+        daily_rate: d.dailyRate,
+        replacement_value: d.replacementValue,
+        weight_kg: d.weightKg,
+        power_draw_watts: d.powerDrawWatts,
+        notes: d.notes,
+        is_consumable: d.isConsumable,
+      };
+
+      const sets: string[] = [];
+      const params: any[] = [];
+      let idx = 1;
+      for (const [col, val] of Object.entries(fields)) {
+        if (val !== undefined) {
+          sets.push(`${col} = $${idx++}`);
+          params.push(val);
+        }
+      }
+      if (sets.length === 0) {
+        res.status(400).json({ error: 'No fields to update' });
+        return;
+      }
+      sets.push(`updated_at = NOW()`);
+      params.push(req.params.id);
+
+      const result = await query(
+        `UPDATE equipment SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`,
+        params
+      );
+      if (result.rows.length === 0) {
+        res.status(404).json({ error: 'Equipment not found' });
+        return;
+      }
+      await auditLog(req.user!.id, 'equipment_updated', 'equipment', String(req.params.id), d, req);
+      res.json(result.rows[0]);
+    } catch (err: any) {
+      console.error('Update equipment error:', err.message);
+      res.status(500).json({ error: 'Failed to update equipment' });
+    }
+  }
+);
+
+router.delete(
+  '/:id',
+  authenticate,
+  authorize('admin', 'supervisor'),
+  async (req: Request, res: Response) => {
+    try {
+      // Scan history references equipment; detach rather than cascade so past
+      // manifests stay intact.
+      await query('UPDATE scan_items SET equipment_id = NULL WHERE equipment_id = $1', [
+        req.params.id,
+      ]);
+      const result = await query('DELETE FROM equipment WHERE id = $1 RETURNING id, name', [
+        req.params.id,
+      ]);
+      if (result.rows.length === 0) {
+        res.status(404).json({ error: 'Equipment not found' });
+        return;
+      }
+      await auditLog(
+        req.user!.id,
+        'equipment_deleted',
+        'equipment',
+        String(req.params.id),
+        { name: result.rows[0].name },
+        req
+      );
+      res.json({ deleted: true, id: result.rows[0].id });
+    } catch (err: any) {
+      console.error('Delete equipment error:', err.message);
+      res.status(500).json({ error: 'Failed to delete equipment' });
+    }
+  }
+);
+
 export default router;

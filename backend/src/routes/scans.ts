@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { query, transaction } from '../utils/db';
 import { authenticate, authorize, auditLog } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { scanEquipmentImage, scanMultipleImages } from '../services/ai-scanner';
+import { scanImages, SCAN_DOMAINS, ScanDomain } from '../services/ai-scanner';
+import { waitUntil } from '@vercel/functions';
 
 const router = Router();
 
@@ -36,6 +37,9 @@ router.post(
       }
 
       const { truckId, productionId, scanType, notes, location } = req.body;
+      const domain: ScanDomain = SCAN_DOMAINS.includes(req.body.domain)
+        ? req.body.domain
+        : 'film_production';
 
       if (!productionId) {
         res.status(400).json({ error: 'productionId is required' });
@@ -52,10 +56,10 @@ router.post(
       }
 
       const scanResult = await query(
-        `INSERT INTO scans (truck_id, production_id, scanned_by, scan_type, status, notes, location)
-         VALUES ($1, $2, $3, $4, 'processing', $5, $6)
+        `INSERT INTO scans (truck_id, production_id, scanned_by, scan_type, status, notes, location, domain)
+         VALUES ($1, $2, $3, $4, 'processing', $5, $6, $7)
          RETURNING id`,
-        [truckId || null, productionId, req.user!.id, scanType || 'full', notes || null, location || null]
+        [truckId || null, productionId, req.user!.id, scanType || 'full', notes || null, location || null, domain]
       );
       const scanId = scanResult.rows[0].id;
 
@@ -65,9 +69,18 @@ router.post(
         message: 'Scan submitted. Processing images with AI...',
       });
 
-      processImagesAsync(scanId, files, req.user!.id, req).catch((err) => {
-        console.error('Background scan processing error:', err);
-      });
+      // The scan is processed after we return 202. On Vercel the function would
+      // freeze once the response is sent, so register the work with waitUntil()
+      // to keep the instance alive until it finishes. Locally (long-running
+      // server) the promise simply runs in the background.
+      const backgroundWork = processImagesAsync(scanId, files, req.user!.id, req, domain).catch(
+        (err) => {
+          console.error('Background scan processing error:', err);
+        }
+      );
+      if (process.env.VERCEL) {
+        waitUntil(backgroundWork);
+      }
     } catch (err: any) {
       console.error('Scan creation error:', err.message);
       res.status(500).json({ error: 'Failed to create scan' });
@@ -79,7 +92,8 @@ async function processImagesAsync(
   scanId: string,
   files: Express.Multer.File[],
   userId: string,
-  req: Request
+  req: Request,
+  domain: ScanDomain = 'film_production'
 ) {
   try {
     const processedImages = await Promise.all(
@@ -95,17 +109,18 @@ async function processImagesAsync(
       })
     );
 
-    const aiResult =
-      processedImages.length === 1
-        ? await scanEquipmentImage(processedImages[0].base64, processedImages[0].mimeType)
-        : await scanMultipleImages(processedImages);
+    const aiResult = await scanImages(processedImages, domain);
 
     await transaction(async (client) => {
       for (const item of aiResult.items) {
+        // Exact name / brand+model match first, then pg_trgm fuzzy match so
+        // "ARRI SkyPanel S-60C" still links to the library's "ARRI SkyPanel S60-C".
         const equipMatch = await client.query(
           `SELECT id FROM equipment
            WHERE LOWER(name) = LOWER($1)
               OR (brand IS NOT NULL AND LOWER(brand) = LOWER($2) AND model IS NOT NULL AND LOWER(model) = LOWER($3))
+              OR similarity(name, $1) > 0.45
+           ORDER BY (LOWER(name) = LOWER($1)) DESC, similarity(name, $1) DESC
            LIMIT 1`,
           [item.name, item.brand || '', item.model || '']
         );
@@ -254,6 +269,210 @@ router.get('/', authenticate, async (req: Request, res: Response) => {
   }
 });
 
+// Reconciliation: diff two completed scans of the same space.
+// :id is the baseline (e.g. check-out), :otherId the current state (check-in).
+router.get('/:id/compare/:otherId', authenticate, async (req: Request, res: Response) => {
+  try {
+    const baseId = String(req.params.id);
+    const otherId = String(req.params.otherId);
+    const scansResult = await query(
+      `SELECT s.id, s.status, s.scanned_at, s.location, s.domain, s.production_id,
+              t.name as truck_name, p.name as production_name, u.full_name as scanned_by_name
+       FROM scans s
+       LEFT JOIN trucks t ON s.truck_id = t.id
+       JOIN productions p ON s.production_id = p.id
+       JOIN users u ON s.scanned_by = u.id
+       WHERE s.id = ANY($1::uuid[])`,
+      [[baseId, otherId]]
+    );
+
+    const baseline = scansResult.rows.find((r) => r.id === baseId);
+    const current = scansResult.rows.find((r) => r.id === otherId);
+    if (!baseline || !current) {
+      res.status(404).json({ error: 'One or both scans not found' });
+      return;
+    }
+    if (baseline.status !== 'completed' || current.status !== 'completed') {
+      res.status(400).json({ error: 'Both scans must be completed to compare' });
+      return;
+    }
+
+    if (req.user!.role !== 'admin') {
+      const membership = await query(
+        `SELECT DISTINCT production_id FROM production_members
+         WHERE user_id = $1 AND production_id = ANY($2::uuid[])`,
+        [req.user!.id, [baseline.production_id, current.production_id]]
+      );
+      const memberOf = new Set(membership.rows.map((r) => r.production_id));
+      if (!memberOf.has(baseline.production_id) || !memberOf.has(current.production_id)) {
+        res.status(403).json({ error: 'Not a member of these productions' });
+        return;
+      }
+    }
+
+    const itemsResult = await query(
+      `SELECT si.scan_id, si.detected_name, si.detected_category, si.detected_brand,
+              si.quantity, si.location_in_truck, e.replacement_value
+       FROM scan_items si
+       LEFT JOIN equipment e ON si.equipment_id = e.id
+       WHERE si.scan_id = ANY($1::uuid[])`,
+      [[baseId, otherId]]
+    );
+
+    interface Agg {
+      name: string;
+      category: string | null;
+      brand: string | null;
+      quantity: number;
+      location: string | null;
+      unitValue: number | null;
+    }
+    const aggregate = (scanId: string): Map<string, Agg> => {
+      const map = new Map<string, Agg>();
+      for (const row of itemsResult.rows.filter((r) => r.scan_id === scanId)) {
+        const key = row.detected_name.trim().toLowerCase();
+        const existing = map.get(key);
+        if (existing) {
+          existing.quantity += row.quantity;
+        } else {
+          map.set(key, {
+            name: row.detected_name,
+            category: row.detected_category,
+            brand: row.detected_brand,
+            quantity: row.quantity,
+            location: row.location_in_truck,
+            unitValue: row.replacement_value ? parseFloat(row.replacement_value) : null,
+          });
+        }
+      }
+      return map;
+    };
+
+    const baseMap = aggregate(baseId);
+    const currMap = aggregate(otherId);
+
+    const missing: any[] = [];
+    const changed: any[] = [];
+    let matchedCount = 0;
+    let valueAtRisk = 0;
+
+    for (const [key, base] of baseMap) {
+      const curr = currMap.get(key);
+      if (!curr) {
+        missing.push({ ...base, missingQuantity: base.quantity });
+        if (base.unitValue) valueAtRisk += base.unitValue * base.quantity;
+      } else if (curr.quantity !== base.quantity) {
+        changed.push({
+          ...base,
+          baselineQuantity: base.quantity,
+          currentQuantity: curr.quantity,
+          delta: curr.quantity - base.quantity,
+        });
+        if (curr.quantity < base.quantity && base.unitValue) {
+          valueAtRisk += base.unitValue * (base.quantity - curr.quantity);
+        }
+      } else {
+        matchedCount++;
+      }
+    }
+
+    const added = [...currMap.entries()]
+      .filter(([key]) => !baseMap.has(key))
+      .map(([, item]) => ({ ...item, addedQuantity: item.quantity }));
+
+    const totalQty = (m: Map<string, Agg>) =>
+      [...m.values()].reduce((s, i) => s + i.quantity, 0);
+
+    res.json({
+      baseline,
+      current,
+      missing,
+      added,
+      changed,
+      matchedCount,
+      stats: {
+        baselineTotal: totalQty(baseMap),
+        currentTotal: totalQty(currMap),
+        baselineUniqueItems: baseMap.size,
+        currentUniqueItems: currMap.size,
+        valueAtRisk: Math.round(valueAtRisk * 100) / 100,
+      },
+    });
+  } catch (err: any) {
+    console.error('Compare scans error:', err.message);
+    res.status(500).json({ error: 'Failed to compare scans' });
+  }
+});
+
+// Promote a detected-but-unknown item into the equipment library and link
+// the scan item to it, so future scans auto-match.
+router.post(
+  '/items/:itemId/add-to-library',
+  authenticate,
+  authorize('admin', 'supervisor'),
+  async (req: Request, res: Response) => {
+    try {
+      const itemId = String(req.params.itemId);
+      const itemResult = await query('SELECT * FROM scan_items WHERE id = $1', [itemId]);
+      if (itemResult.rows.length === 0) {
+        res.status(404).json({ error: 'Scan item not found' });
+        return;
+      }
+      const item = itemResult.rows[0];
+      if (item.equipment_id) {
+        res.status(409).json({ error: 'Item is already linked to the library' });
+        return;
+      }
+
+      const equipment = await transaction(async (client) => {
+        let categoryId: string | null = null;
+        if (item.detected_category) {
+          const catResult = await client.query(
+            'SELECT id FROM equipment_categories WHERE LOWER(name) = LOWER($1)',
+            [item.detected_category]
+          );
+          if (catResult.rows.length > 0) {
+            categoryId = catResult.rows[0].id;
+          } else {
+            const newCat = await client.query(
+              `INSERT INTO equipment_categories (name, description, icon)
+               VALUES ($1, 'Added from scan', 'package') RETURNING id`,
+              [item.detected_category]
+            );
+            categoryId = newCat.rows[0].id;
+          }
+        }
+
+        const equip = await client.query(
+          `INSERT INTO equipment (name, category_id, brand, model)
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          [item.detected_name, categoryId, item.detected_brand, item.detected_model]
+        );
+
+        await client.query('UPDATE scan_items SET equipment_id = $1 WHERE id = $2', [
+          equip.rows[0].id,
+          itemId,
+        ]);
+
+        return equip.rows[0];
+      });
+
+      await auditLog(
+        req.user!.id,
+        'equipment_created_from_scan',
+        'equipment',
+        equipment.id,
+        { name: equipment.name, scanItemId: itemId },
+        req
+      );
+      res.status(201).json(equipment);
+    } catch (err: any) {
+      console.error('Add to library error:', err.message);
+      res.status(500).json({ error: 'Failed to add item to library' });
+    }
+  }
+);
+
 const verifyItemSchema = z.object({
   verified: z.boolean(),
   notes: z.string().max(1000).optional(),
@@ -284,7 +503,7 @@ router.patch(
         req.user!.id,
         'item_verified',
         'scan_item',
-        req.params.itemId,
+        String(req.params.itemId),
         { verified },
         req
       );

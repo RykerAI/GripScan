@@ -9,9 +9,13 @@ import {
   ChevronUp,
   Check,
   RefreshCw,
+  Download,
+  ArrowLeftRight,
+  PackagePlus,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { Scan, ScanItem, User } from '../types';
+import { toCsv, downloadCsv } from '../utils/csv';
 
 interface Props {
   user: User;
@@ -75,6 +79,38 @@ export default function ScanResultPage({ user }: Props) {
     }
   }
 
+  async function handleAddToLibrary(itemId: string) {
+    try {
+      await api.addItemToLibrary(itemId);
+      loadScan();
+    } catch (err) {
+      console.error('Add to library failed:', err);
+    }
+  }
+
+  function handleExport() {
+    if (!scan?.items) return;
+    const csv = toCsv(
+      ['Item', 'Category', 'Brand', 'Model', 'Qty', 'Confidence', 'Condition', 'Location', 'Verified', 'In Library'],
+      scan.items.map((i) => [
+        i.detected_name,
+        i.detected_category,
+        i.detected_brand,
+        i.detected_model,
+        i.quantity,
+        `${Math.round(i.confidence * 100)}%`,
+        i.condition,
+        i.location_in_truck,
+        i.verified ? 'yes' : 'no',
+        i.equipment_id ? 'yes' : 'no',
+      ])
+    );
+    const label = (scan.truck_name || scan.production_name || 'scan').replace(/[^a-z0-9]+/gi, '-');
+    downloadCsv(`gripscan-${label}-${scan.scanned_at.slice(0, 10)}.csv`, csv);
+  }
+
+  const canManage = user.role === 'admin' || user.role === 'supervisor';
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -120,6 +156,19 @@ export default function ScanResultPage({ user }: Props) {
           <div className="flex items-center gap-2 text-yellow-400 text-sm">
             <RefreshCw className="w-4 h-4 animate-spin" />
             Auto-refreshing...
+          </div>
+        )}
+        {scan.status === 'completed' && (
+          <div className="flex items-center gap-2">
+            <button onClick={handleExport} className="btn-secondary flex items-center gap-2 text-xs">
+              <Download className="w-3.5 h-3.5" /> CSV
+            </button>
+            <Link
+              to={`/compare?baseline=${scan.id}`}
+              className="btn-secondary flex items-center gap-2 text-xs"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" /> Compare
+            </Link>
           </div>
         )}
       </div>
@@ -240,6 +289,15 @@ export default function ScanResultPage({ user }: Props) {
                             </div>
                           </div>
                           <div className="ml-3 flex items-center gap-1">
+                            {canManage && !item.equipment_id && (
+                              <button
+                                onClick={() => handleAddToLibrary(item.id)}
+                                className="p-1.5 text-gray-500 hover:text-grip-400 hover:bg-grip-400/10 rounded transition-colors"
+                                title="Add to equipment library"
+                              >
+                                <PackagePlus className="w-4 h-4" />
+                              </button>
+                            )}
                             {item.verified ? (
                               <span className="badge bg-green-500/20 text-green-400">
                                 <Check className="w-3 h-3 mr-1" />

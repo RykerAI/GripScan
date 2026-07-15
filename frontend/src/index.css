@@ -5,26 +5,109 @@
 @layer base {
   body {
     @apply bg-gray-950 text-gray-100 antialiased;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    /* Wembi-style ambient glow: two faint safety-orange orbs on near-black */
+    background-image: radial-gradient(
+        1100px 700px at 85% -10%,
+        rgba(255, 92, 26, 0.08),
+        transparent 60%
+      ),
+      radial-gradient(800px 600px at -15% 110%, rgba(255, 92, 26, 0.05), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  /* Poster-condensed display caps on every page title (Il Capo) */
+  h1 {
+    font-family: 'Anton', Impact, sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  ::selection {
+    @apply bg-grip-500 text-black;
+  }
+
+  /* Film-grain overlay across the whole app */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.055;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-grip-600 hover:bg-grip-500 text-white font-medium py-2.5 px-5 rounded-lg transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-grip-500 hover:bg-grip-400 text-black font-semibold uppercase tracking-widest text-sm py-2.5 px-5 rounded-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 0 28px rgba(255, 92, 26, 0.35);
   }
   .btn-secondary {
-    @apply bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium py-2.5 px-5 rounded-lg border border-gray-700 transition-colors duration-150;
+    @apply bg-transparent hover:bg-gray-100 text-gray-200 hover:text-black font-semibold uppercase tracking-widest text-sm py-2.5 px-5 rounded-sm border border-gray-700 hover:border-gray-100 transition-all duration-200;
   }
   .input-field {
-    @apply w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2.5 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-grip-500 focus:border-transparent transition-all;
+    @apply w-full bg-gray-900 border border-gray-700 rounded-sm px-4 py-2.5 text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-grip-500 focus:border-grip-500 transition-all;
   }
   .card {
-    @apply bg-gray-900 border border-gray-800 rounded-xl p-5;
+    @apply bg-gray-900/90 border border-gray-800 rounded-md p-5 transition-colors duration-300;
+  }
+  .card:hover {
+    @apply border-gray-700;
+  }
+  /* Card section titles read as camera-report labels */
+  .card h3 {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 0.7rem;
+    @apply text-gray-400;
   }
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-mono font-medium uppercase tracking-wider;
   }
+
+  /* — Industrial Cinema kit — */
+  .display {
+    font-family: 'Anton', Impact, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 0.95;
+  }
+  .label-mono {
+    @apply font-mono text-[11px] uppercase tracking-[0.22em] text-gray-500;
+  }
+  .index-num {
+    @apply font-mono text-[11px] tracking-[0.18em] text-grip-500;
+  }
+  .tape {
+    @apply inline-block bg-grip-500 text-black font-mono text-[10px] font-semibold uppercase tracking-[0.18em] px-2 py-1 rounded-sm;
+  }
+  .hairline {
+    @apply border-t border-gray-800;
+  }
+
+  .marquee {
+    @apply overflow-hidden whitespace-nowrap select-none;
+    mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  }
+  .marquee-track {
+    @apply inline-flex items-center gap-8 animate-marquee will-change-transform;
+  }
+
+  .fade-up {
+    @apply animate-fade-up;
+  }
+  .d1 { animation-delay: 0.08s; }
+  .d2 { animation-delay: 0.16s; }
+  .d3 { animation-delay: 0.24s; }
+  .d4 { animation-delay: 0.32s; }
+  .d5 { animation-delay: 0.4s; }
 }
 
 @keyframes pulse-scan {
@@ -37,14 +120,22 @@
 }
 
 .camera-viewfinder {
-  background: linear-gradient(to right, #d87c34 3px, transparent 3px) 0 0,
-    linear-gradient(to right, #d87c34 3px, transparent 3px) 0 100%,
-    linear-gradient(to left, #d87c34 3px, transparent 3px) 100% 0,
-    linear-gradient(to left, #d87c34 3px, transparent 3px) 100% 100%,
-    linear-gradient(to bottom, #d87c34 3px, transparent 3px) 0 0,
-    linear-gradient(to bottom, #d87c34 3px, transparent 3px) 100% 0,
-    linear-gradient(to top, #d87c34 3px, transparent 3px) 0 100%,
-    linear-gradient(to top, #d87c34 3px, transparent 3px) 100% 100%;
+  background: linear-gradient(to right, #FF5C1A 3px, transparent 3px) 0 0,
+    linear-gradient(to right, #FF5C1A 3px, transparent 3px) 0 100%,
+    linear-gradient(to left, #FF5C1A 3px, transparent 3px) 100% 0,
+    linear-gradient(to left, #FF5C1A 3px, transparent 3px) 100% 100%,
+    linear-gradient(to bottom, #FF5C1A 3px, transparent 3px) 0 0,
+    linear-gradient(to bottom, #FF5C1A 3px, transparent 3px) 100% 0,
+    linear-gradient(to top, #FF5C1A 3px, transparent 3px) 0 100%,
+    linear-gradient(to top, #FF5C1A 3px, transparent 3px) 100% 100%;
   background-repeat: no-repeat;
   background-size: 30px 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .fade-up,
+  .scan-pulse {
+    animation: none !important;
+  }
 }

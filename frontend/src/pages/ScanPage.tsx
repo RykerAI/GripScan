@@ -19,6 +19,7 @@ export default function ScanPage({ user }: Props) {
   const [selectedProduction, setSelectedProduction] = useState('');
   const [selectedTruck, setSelectedTruck] = useState('');
   const [scanType, setScanType] = useState('full');
+  const [domain, setDomain] = useState('film_production');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -142,6 +143,7 @@ export default function ScanPage({ user }: Props) {
       formData.append('productionId', selectedProduction);
       if (selectedTruck) formData.append('truckId', selectedTruck);
       formData.append('scanType', scanType);
+      formData.append('domain', domain);
       if (location) formData.append('location', location);
       if (notes) formData.append('notes', notes);
 
@@ -157,9 +159,12 @@ export default function ScanPage({ user }: Props) {
   return (
     <div className="pb-20 md:pb-0">
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">Scan Equipment</h1>
-          <p className="text-gray-400 text-sm mt-1">
+        <div className="fade-up">
+          <p className="label-mono mb-2">
+            <span className="text-grip-500">REC ●</span> NEW TAKE
+          </p>
+          <h1 className="text-4xl md:text-5xl">Scan Equipment</h1>
+          <p className="text-gray-500 text-sm mt-2">
             Point your camera at the truck and capture images
           </p>
         </div>
@@ -320,6 +325,24 @@ export default function ScanPage({ user }: Props) {
                   <option value="partial">Partial Check</option>
                   <option value="verification">Verification</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-400 mb-1">Environment</label>
+                <select
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  className="input-field"
+                >
+                  <option value="film_production">Film / TV Production (Grip & Electric)</option>
+                  <option value="warehouse">Warehouse / Logistics</option>
+                  <option value="av_events">AV / Live Events</option>
+                  <option value="construction">Construction / Trade Tools</option>
+                  <option value="general">General Inventory</option>
+                </select>
+                <p className="text-xs text-gray-600 mt-1">
+                  Tunes the AI's expertise to what it's looking at
+                </p>
               </div>
 
               <div>

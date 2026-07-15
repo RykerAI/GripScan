@@ -37,12 +37,14 @@ export default function RegisterPage({ onRegister }: Props) {
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-grip-600/20 rounded-2xl mb-4">
-            <Camera className="w-8 h-8 text-grip-500" />
+        <div className="text-center mb-8 fade-up">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-grip-500 rounded-sm mb-5">
+            <Camera className="w-7 h-7 text-black" />
           </div>
-          <h1 className="text-3xl font-bold">GripScan</h1>
-          <p className="text-gray-400 mt-2">Create your account</p>
+          <h1 className="text-5xl">
+            GripScan<span className="text-grip-500">.</span>
+          </h1>
+          <p className="label-mono mt-3">NEW CREW MEMBER</p>
         </div>
 
         <form onSubmit={handleSubmit} className="card space-y-4">

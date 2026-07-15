@@ -214,6 +214,14 @@ const migrations = [
       ALTER TABLE scan_items ENABLE ROW LEVEL SECURITY;
     `,
   },
+  {
+    name: '013_scan_domain_and_trgm',
+    sql: `
+      ALTER TABLE scans ADD COLUMN IF NOT EXISTS domain VARCHAR(50) DEFAULT 'film_production';
+      CREATE EXTENSION IF NOT EXISTS pg_trgm;
+      CREATE INDEX IF NOT EXISTS idx_equipment_name_trgm ON equipment USING gin (name gin_trgm_ops);
+    `,
+  },
 ];
 
 async function runMigrations() {

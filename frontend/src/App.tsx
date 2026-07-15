@@ -10,6 +10,7 @@ import ScansListPage from './pages/ScansListPage';
 import ProductionsPage from './pages/ProductionsPage';
 import EquipmentPage from './pages/EquipmentPage';
 import LiveScanPage from './pages/LiveScanPage';
+import ComparePage from './pages/ComparePage';
 import { User } from './types';
 
 function App() {
@@ -45,7 +46,8 @@ function App() {
         <Route path="/scans" element={<ScansListPage />} />
         <Route path="/scans/:id" element={<ScanResultPage user={user} />} />
         <Route path="/productions" element={<ProductionsPage user={user} />} />
-        <Route path="/equipment" element={<EquipmentPage />} />
+        <Route path="/equipment" element={<EquipmentPage user={user} />} />
+        <Route path="/compare" element={<ComparePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

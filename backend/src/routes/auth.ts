@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { query } from '../utils/db';
@@ -87,7 +87,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
 
     const token = jwt.sign(payload, process.env.JWT_SECRET!, {
       expiresIn: process.env.JWT_EXPIRY || '24h',
-    });
+    } as jwt.SignOptions);
 
     await auditLog(user.id, 'login_success', 'user', user.id, {}, req);
 
@@ -131,7 +131,7 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
 
     const token = jwt.sign(payload, process.env.JWT_SECRET!, {
       expiresIn: process.env.JWT_EXPIRY || '24h',
-    });
+    } as jwt.SignOptions);
 
     await auditLog(user.id, 'user_registered', 'user', user.id, { email }, req);
 

@@ -63,10 +63,13 @@ export default function DashboardPage({ user }: Props) {
 
   return (
     <div className="pb-20 md:pb-0">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-end justify-between mb-8 fade-up">
         <div>
-          <h1 className="text-2xl font-bold">Dashboard</h1>
-          <p className="text-gray-400 text-sm mt-1">Welcome back, {user.fullName}</p>
+          <p className="label-mono mb-2">
+            <span className="text-grip-500">01 /</span> PRODUCTION OVERVIEW
+          </p>
+          <h1 className="text-4xl md:text-5xl">Dashboard</h1>
+          <p className="text-gray-500 text-sm mt-2">Welcome back, {user.fullName}</p>
         </div>
         <select
           value={selectedProd}
@@ -90,8 +93,8 @@ export default function DashboardPage({ user }: Props) {
                   <Camera className="w-5 h-5 text-grip-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{dashboard.totalScans.total}</p>
-                  <p className="text-xs text-gray-500">Total Scans</p>
+                  <p className="display text-3xl">{dashboard.totalScans.total}</p>
+                  <p className="label-mono mt-1">Total Scans</p>
                 </div>
               </div>
             </div>
@@ -101,8 +104,8 @@ export default function DashboardPage({ user }: Props) {
                   <TrendingUp className="w-5 h-5 text-green-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{dashboard.totalScans.completed}</p>
-                  <p className="text-xs text-gray-500">Completed</p>
+                  <p className="display text-3xl">{dashboard.totalScans.completed}</p>
+                  <p className="label-mono mt-1">Completed</p>
                 </div>
               </div>
             </div>
@@ -112,13 +115,13 @@ export default function DashboardPage({ user }: Props) {
                   <Package className="w-5 h-5 text-blue-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">
+                  <p className="display text-3xl">
                     {dashboard.categoryBreakdown.reduce(
                       (s, c) => s + parseInt(c.total_count),
                       0
                     )}
                   </p>
-                  <p className="text-xs text-gray-500">Items Tracked</p>
+                  <p className="label-mono mt-1">Items Tracked</p>
                 </div>
               </div>
             </div>
@@ -128,8 +131,8 @@ export default function DashboardPage({ user }: Props) {
                   <Truck className="w-5 h-5 text-purple-400" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{dashboard.truckSummary.length}</p>
-                  <p className="text-xs text-gray-500">Trucks</p>
+                  <p className="display text-3xl">{dashboard.truckSummary.length}</p>
+                  <p className="label-mono mt-1">Trucks</p>
                 </div>
               </div>
             </div>
@@ -138,7 +141,9 @@ export default function DashboardPage({ user }: Props) {
           <div className="grid md:grid-cols-2 gap-6">
             <div className="card">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-medium">Equipment by Category</h3>
+                <h3>
+                  <span className="text-grip-500">02 / </span>Equipment by Category
+                </h3>
               </div>
               {dashboard.categoryBreakdown.length > 0 ? (
                 <div className="space-y-3">
@@ -174,7 +179,9 @@ export default function DashboardPage({ user }: Props) {
 
             <div className="card">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-medium">Recent Scans</h3>
+                <h3>
+                  <span className="text-grip-500">03 / </span>Recent Scans
+                </h3>
                 <Link
                   to="/scans"
                   className="text-sm text-grip-400 hover:text-grip-300 flex items-center gap-1"
@@ -229,7 +236,9 @@ export default function DashboardPage({ user }: Props) {
             </div>
 
             <div className="card md:col-span-2">
-              <h3 className="font-medium mb-4">Truck Status</h3>
+              <h3 className="mb-4">
+                <span className="text-grip-500">04 / </span>Truck Status
+              </h3>
               {dashboard.truckSummary.length > 0 ? (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {dashboard.truckSummary.map((truck) => (

@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Camera, LayoutDashboard, FolderOpen, Package, List, Menu, X, LogOut, ScanSearch } from 'lucide-react';
+import { Camera, LayoutDashboard, FolderOpen, Package, List, Menu, X, LogOut, ScanSearch, ArrowLeftRight } from 'lucide-react';
 import { User } from '../types';
 
 interface Props {
@@ -14,8 +14,17 @@ const navItems = [
   { path: '/live', label: 'Live Scan', icon: ScanSearch },
   { path: '/scan', label: 'Scan', icon: Camera },
   { path: '/scans', label: 'Scans', icon: List },
+  { path: '/compare', label: 'Compare', icon: ArrowLeftRight },
   { path: '/productions', label: 'Productions', icon: FolderOpen },
   { path: '/equipment', label: 'Equipment', icon: Package },
+];
+
+const TICKER = [
+  'GRIPSCAN',
+  'AI EQUIPMENT MANIFEST',
+  'EVERY ITEM ACCOUNTED FOR',
+  'FILM & TV PRODUCTION',
+  'INDUSTRIAL INVENTORY 2.0',
 ];
 
 export default function Layout({ user, onLogout, children }: Props) {
@@ -24,42 +33,52 @@ export default function Layout({ user, onLogout, children }: Props) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <Camera className="w-6 h-6 text-grip-500" />
-            <span className="font-bold text-lg">GripScan</span>
+      {/* tape stripe */}
+      <div className="h-[3px] bg-grip-500" />
+
+      <header className="bg-gray-950/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <span className="w-8 h-8 bg-grip-500 rounded-sm flex items-center justify-center transition-transform duration-200 group-hover:rotate-6">
+              <Camera className="w-5 h-5 text-black" />
+            </span>
+            <span className="display text-xl leading-none pt-0.5">
+              GRIPSCAN<span className="text-grip-500">.</span>
+            </span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
+            {navItems.map((item, i) => {
               const active = location.pathname === item.path;
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
-                    active
-                      ? 'bg-grip-600/20 text-grip-400'
-                      : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
+                  className={`relative flex items-baseline gap-1.5 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.18em] transition-colors duration-200 ${
+                    active ? 'text-gray-100' : 'text-gray-500 hover:text-gray-200'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <span className={active ? 'text-grip-500' : 'text-gray-700'}>
+                    0{i + 1}
+                  </span>
                   {item.label}
+                  {active && (
+                    <span className="absolute left-3 right-3 -bottom-[13px] h-[2px] bg-grip-500" />
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-4">
             <div className="text-right">
-              <p className="text-sm font-medium">{user.fullName}</p>
-              <p className="text-xs text-gray-500 capitalize">{user.role}</p>
+              <p className="text-sm font-medium leading-tight">{user.fullName}</p>
+              <p className="label-mono">{user.role}</p>
             </div>
             <button
               onClick={onLogout}
-              className="p-2 text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-lg transition-colors"
+              className="p-2 text-gray-500 hover:text-grip-400 border border-transparent hover:border-gray-800 rounded-sm transition-colors"
+              title="Sign out"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -74,8 +93,8 @@ export default function Layout({ user, onLogout, children }: Props) {
         </div>
 
         {menuOpen && (
-          <div className="md:hidden border-t border-gray-800 px-4 py-3">
-            {navItems.map((item) => {
+          <div className="md:hidden border-t border-gray-800 px-4 py-3 bg-gray-950/95 backdrop-blur-md">
+            {navItems.map((item, i) => {
               const Icon = item.icon;
               const active = location.pathname === item.path;
               return (
@@ -83,11 +102,12 @@ export default function Layout({ user, onLogout, children }: Props) {
                   key={item.path}
                   to={item.path}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-3 rounded-lg text-sm ${
-                    active ? 'bg-grip-600/20 text-grip-400' : 'text-gray-400'
+                  className={`flex items-center gap-3 px-3 py-3 font-mono text-xs uppercase tracking-[0.18em] ${
+                    active ? 'text-grip-400' : 'text-gray-500'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
+                  <span className={active ? 'text-grip-500' : 'text-gray-700'}>0{i + 1}</span>
+                  <Icon className="w-4 h-4" />
                   {item.label}
                 </Link>
               );
@@ -95,9 +115,9 @@ export default function Layout({ user, onLogout, children }: Props) {
             <div className="border-t border-gray-800 mt-2 pt-2 flex items-center justify-between px-3 py-2">
               <div>
                 <p className="text-sm font-medium">{user.fullName}</p>
-                <p className="text-xs text-gray-500 capitalize">{user.role}</p>
+                <p className="label-mono">{user.role}</p>
               </div>
-              <button onClick={onLogout} className="text-gray-400 hover:text-red-400">
+              <button onClick={onLogout} className="text-gray-500 hover:text-grip-400">
                 <LogOut className="w-5 h-5" />
               </button>
             </div>
@@ -105,9 +125,27 @@ export default function Layout({ user, onLogout, children }: Props) {
         )}
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">{children}</main>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8">{children}</main>
 
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 z-50">
+      {/* footer ticker (Il Capo marquee) */}
+      <div className="hidden md:block hairline py-3 marquee" aria-hidden="true">
+        <div className="marquee-track">
+          {[0, 1].map((copy) => (
+            <span key={copy} className="inline-flex items-center gap-8">
+              {TICKER.map((t) => (
+                <span
+                  key={`${copy}-${t}`}
+                  className="font-mono text-[10px] uppercase tracking-[0.3em] text-gray-600 inline-flex items-center gap-8"
+                >
+                  {t} <span className="text-grip-600">▪</span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-gray-950/90 backdrop-blur-md border-t border-gray-800 z-50">
         <div className="flex justify-around py-2">
           {navItems.slice(0, 5).map((item) => {
             const Icon = item.icon;
@@ -116,8 +154,8 @@ export default function Layout({ user, onLogout, children }: Props) {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center gap-1 px-3 py-1 rounded-lg text-xs ${
-                  active ? 'text-grip-400' : 'text-gray-500'
+                className={`flex flex-col items-center gap-1 px-3 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${
+                  active ? 'text-grip-400' : 'text-gray-600'
                 }`}
               >
                 <Icon className="w-5 h-5" />

@@ -413,9 +413,12 @@ export default function LiveScanPage({ user }: Props) {
   if (!cameraActive) {
     return (
       <div className="pb-20 md:pb-0">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold">Live Scan</h1>
-          <p className="text-gray-400 text-sm mt-1">
+        <div className="mb-8 fade-up">
+          <p className="label-mono mb-2">
+            <span className="text-grip-500 animate-glow-pulse inline-block">● LIVE</span> REAL-TIME COUNT
+          </p>
+          <h1 className="text-4xl md:text-5xl">Live Scan</h1>
+          <p className="text-gray-500 text-sm mt-2">
             Point your camera at equipment and draw regions to identify items in real time
           </p>
         </div>

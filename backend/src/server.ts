@@ -71,9 +71,13 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(500).json({ error: 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Grip Inventory API running on port ${PORT}`);
-  console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
-});
+// On Vercel the Express app is exported and invoked as a serverless function,
+// so we must not bind a port. Locally (and any non-Vercel host) we listen.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Grip Inventory API running on port ${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  });
+}
 
 export default app;

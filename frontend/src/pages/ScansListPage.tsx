@@ -40,8 +40,13 @@ export default function ScansListPage() {
 
   return (
     <div className="pb-20 md:pb-0">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">All Scans</h1>
+      <div className="flex items-end justify-between mb-8 fade-up">
+        <div>
+          <p className="label-mono mb-2">
+            <span className="text-grip-500">04 /</span> TAKES
+          </p>
+          <h1 className="text-4xl md:text-5xl">All Scans</h1>
+        </div>
         <Link to="/scan" className="btn-primary flex items-center gap-2">
           <Camera className="w-4 h-4" />
           New Scan

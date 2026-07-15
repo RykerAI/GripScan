@@ -45,7 +45,7 @@ router.get('/dashboard/:productionId', authenticate, async (req: Request, res: R
           [prodId]
         ),
         query(
-          `SELECT action, entity_type, details, created_at, u.full_name
+          `SELECT al.action, al.entity_type, al.details, al.created_at, u.full_name
            FROM audit_log al
            LEFT JOIN users u ON al.user_id = u.id
            WHERE al.entity_type IN ('scan', 'scan_item', 'truck')

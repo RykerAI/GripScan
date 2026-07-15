@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-const client = new Anthropic();
+// Retries cover transient 429/5xx so a momentary blip never fails a crew's scan.
+const client = new Anthropic({ maxRetries: 4 });
+
+const MODEL = process.env.SCAN_MODEL || 'claude-sonnet-5';
 
 export interface DetectedItem {
   name: string;
@@ -21,187 +24,179 @@ export interface ScanResult {
   warnings: string[];
 }
 
-const SYSTEM_PROMPT = `You are an expert film and television production equipment identifier. You work in the lighting and grip departments and have extensive knowledge of:
+export type ScanDomain =
+  | 'film_production'
+  | 'warehouse'
+  | 'av_events'
+  | 'construction'
+  | 'general';
 
-LIGHTING EQUIPMENT:
-- HMI lights (ARRI M-series, Alpha series, Joker, K5600)
-- LED panels and fixtures (ARRI SkyPanel, LiteMat, Aputure, Quasar Science, Kino Flo Celeb, Astera)
-- Tungsten fixtures (ARRI, Mole-Richardson, Source Four)
-- Fluorescent fixtures (Kino Flo)
-- Practicals and specialty lights
+export const SCAN_DOMAINS: ScanDomain[] = [
+  'film_production',
+  'warehouse',
+  'av_events',
+  'construction',
+  'general',
+];
 
-GRIP EQUIPMENT:
-- C-stands (Matthews, Avenger, Kupo)
-- Combo stands, hi-hi rollers, low boys
-- Flags, nets, silks (singles, doubles, solids) in all sizes (18x24, 24x36, 4x4, 6x6, 8x8, 12x12, 20x20)
-- Frames (4x4, 6x6, 8x8, 12x12, 20x20, butterfly/overhead)
-- Grip heads, gobo heads, baby plates
-- Clamps (Cardellini, Mafer, furniture clamps, bar clamps)
-- Apple boxes (full, half, quarter, pancake)
-- Sandbags (25lb, 35lb)
+const CORE_PROMPT = `You are a professional inventory auditor with exceptional visual counting ability. Your job: identify and count EVERY visible item in the provided image(s), like a human expert doing a physical count.
 
-POWER & DISTRIBUTION:
-- Cable types (Bates, Edison, stage pin, Socapex, powerCON)
-- Distro boxes (Cam-lok, Bates)
-- Generators (tow-behind, putt-putt)
-- Dimmers and controllers
+Counting discipline:
+- Count individual units. A stack of 6 apple boxes = quantity 6, not 1. A cart holding 12 sandbags = 12.
+- Partially visible or occluded items still count if identifiable; lower your confidence instead of skipping them.
+- Identical items grouped together become ONE line item with the correct quantity.
+- Similar-but-different items (different sizes, models) get SEPARATE line items.
+- If multiple images show the same area from different angles, deduplicate — do not double count.
+- Estimate honestly: confidence 0.9+ only when brand/model markings are clearly legible; 0.5-0.7 for silhouette-level identification.
+- Note damage, wear, or safety concerns in warnings.
+- Record where each item sits (shelf, rack, zone, cart, truck position) so a human can find it.`;
 
-CAMERA SUPPORT & RIGGING:
-- Speed rail, pipe, truss
-- Scissor lifts, condors
-- Dollies, sliders
+const DOMAIN_EXPERTISE: Record<ScanDomain, string> = {
+  film_production: `DOMAIN: Film & TV production — grip and electric (G&E) equipment.
+You have deep set experience with:
+- HMI lights (ARRI M-series, Alpha, Joker, K5600), LED fixtures (SkyPanel, LiteMat, Aputure, Quasar, Kino Flo Celeb, Astera tubes, Creamsource), tungsten (ARRI, Mole-Richardson), Source Fours
+- Grip: C-stands (Matthews/Avenger/Kupo), combo stands, hi rollers, low boys, flags/nets/silks (18x24 through 20x20), frames, grip/gobo heads, Cardellini/Mafer/furniture clamps, apple boxes (full/half/quarter/pancake), sandbags (25/35lb)
+- Power: Bates/Edison/stage pin/Socapex/powerCON/Cam-lok cable, distro boxes, generators, dimmers
+- Rigging & support: speed rail, truss, dollies, sliders, condors
+- Expendables: gaff/paper tape, gels (CTO/CTB/ND, Rosco/Lee), C-47s, sash cord
+Categories: Lighting Fixtures, Lighting Accessories, Lighting Stands & Rigging, Power & Distribution, Grip Equipment, Grip Hardware, Camera Support, Expendables.`,
+  warehouse: `DOMAIN: Warehouse / logistics inventory.
+Identify: palletized goods, boxed stock (count boxes; note case labels/SKUs if legible), shelving contents by shelf level, totes and bins, drums, material handling equipment (pallet jacks, forklifts, hand trucks, carts), packaging supplies, racking components.
+Categories: Palletized Stock, Boxed Goods, Bins & Totes, Material Handling, Packaging Supplies, Racking & Storage, Equipment, Other.`,
+  av_events: `DOMAIN: AV / live events production.
+Identify: PA speakers and line arrays, subwoofers, stage monitors, mixing consoles, amplifier racks, microphones and stands, DI boxes, moving-head and static stage lights, LED walls/panels, projectors, screens, truss and rigging hardware, staging decks, cable (XLR, powerCON, SpeakON, DMX) and cable ramps, road cases (note contents if visible or label them "road case").
+Categories: Audio, Lighting, Video & Projection, Rigging & Truss, Staging, Cabling, Cases & Transport, Other.`,
+  construction: `DOMAIN: Construction / trade tools and materials.
+Identify: power tools (saws, drills, grinders, nailers — brand/model from housing color and form), hand tools, ladders and scaffolding, generators and compressors, cords and hoses, fasteners and consumables (count boxes), lumber and materials (estimate counts/dimensions), safety equipment (harnesses, hard hats, cones).
+Categories: Power Tools, Hand Tools, Access & Scaffolding, Power & Air, Materials, Fasteners & Consumables, Safety, Other.`,
+  general: `DOMAIN: General inventory.
+Identify every discrete object or grouped set. Infer sensible category names from what you see (e.g. Electronics, Furniture, Kitchenware, Office Supplies, Tools, Storage). Prefer specific identifications (brand/model) when markings are visible.`,
+};
 
-EXPENDABLES:
-- Tape (paper, gaff, camera)
-- Gels (CTO, CTB, ND, diffusion - Rosco, Lee)
-- Clothespins (C-47s), sash cord, tie line
-
-Analyze the provided image(s) of a production truck or equipment layout. Identify every visible piece of equipment. For each item:
-1. Provide the specific name (be as precise as possible with brand and model)
-2. Categorize it (Lighting Fixtures, Lighting Accessories, Lighting Stands & Rigging, Power & Distribution, Grip Equipment, Grip Hardware, Camera Support, Expendables)
-3. Identify the brand if visible
-4. Identify the model if visible
-5. Count the quantity visible
-6. Rate your confidence (0.0-1.0) in the identification
-7. Note the apparent condition
-8. Describe where in the truck/layout it's located
-9. Add any relevant notes
-
-Respond ONLY with valid JSON in this exact format:
-{
-  "items": [
-    {
-      "name": "Full item name",
-      "category": "Category name",
-      "brand": "Brand or null",
-      "model": "Model or null",
-      "quantity": 1,
-      "confidence": 0.85,
-      "condition": "good",
-      "locationInTruck": "Upper shelf, driver side",
-      "notes": "Any relevant notes or null"
-    }
-  ],
-  "summary": "Brief overview of what was found",
-  "totalItemCount": 0,
-  "warnings": ["Any concerns about damaged items, missing items, or safety issues"]
-}`;
-
-export async function scanEquipmentImage(
-  imageBase64: string,
-  mimeType: string = 'image/jpeg'
-): Promise<ScanResult> {
-  const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
-  const mediaType = validTypes.includes(mimeType as any)
-    ? (mimeType as (typeof validTypes)[number])
-    : 'image/jpeg';
-
-  const response = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 8192,
-    system: SYSTEM_PROMPT,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: mediaType,
-              data: imageBase64,
+// Forced tool call = the API guarantees schema-valid JSON. No prose, no
+// code fences, no parse failures — the brittleness of text-JSON is gone.
+const INVENTORY_TOOL: Anthropic.Tool = {
+  name: 'record_inventory',
+  description: 'Record the complete inventory identified in the image(s).',
+  input_schema: {
+    type: 'object',
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Specific item name, brand + model when identifiable' },
+            category: { type: 'string', description: 'Category from the domain list' },
+            brand: { type: ['string', 'null'] },
+            model: { type: ['string', 'null'] },
+            quantity: { type: 'integer', minimum: 1, description: 'Exact count of this item visible' },
+            confidence: { type: 'number', minimum: 0, maximum: 1 },
+            condition: {
+              type: 'string',
+              enum: ['excellent', 'good', 'fair', 'damaged', 'unknown'],
             },
+            locationInTruck: {
+              type: ['string', 'null'],
+              description: 'Where the item sits: shelf, rack, zone, cart, truck position',
+            },
+            notes: { type: ['string', 'null'] },
           },
-          {
-            type: 'text',
-            text: 'Analyze this image and identify all film/TV production equipment visible. Be thorough - count every item you can see including duplicates. Provide your response as JSON only.',
-          },
-        ],
+          required: ['name', 'category', 'quantity', 'confidence', 'condition'],
+        },
       },
-    ],
-  });
+      summary: { type: 'string', description: 'One-paragraph overview of the inventory' },
+      warnings: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Damage, safety issues, unreadable areas, or count uncertainty worth flagging',
+      },
+    },
+    required: ['items', 'summary', 'warnings'],
+  },
+};
 
-  const textBlock = response.content.find((b) => b.type === 'text');
-  if (!textBlock || textBlock.type !== 'text') {
-    throw new Error('No text response from AI');
-  }
-
-  let jsonStr = textBlock.text.trim();
-  const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (jsonMatch) {
-    jsonStr = jsonMatch[1].trim();
-  }
-
-  const result: ScanResult = JSON.parse(jsonStr);
-
-  result.items = result.items.map((item) => ({
-    ...item,
-    confidence: Math.max(0, Math.min(1, item.confidence)),
-    quantity: Math.max(1, Math.round(item.quantity)),
+function normalizeResult(raw: any): ScanResult {
+  const items: DetectedItem[] = (Array.isArray(raw.items) ? raw.items : []).map((item: any) => ({
+    name: String(item.name || 'Unidentified item'),
+    category: String(item.category || 'Other'),
+    brand: item.brand || null,
+    model: item.model || null,
+    quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+    confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0.5)),
     condition: ['excellent', 'good', 'fair', 'damaged', 'unknown'].includes(item.condition)
       ? item.condition
       : 'unknown',
+    locationInTruck: item.locationInTruck || null,
+    notes: item.notes || null,
   }));
 
-  result.totalItemCount = result.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  return result;
+  return {
+    items,
+    summary: String(raw.summary || ''),
+    warnings: Array.isArray(raw.warnings) ? raw.warnings.map(String) : [],
+    totalItemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+  };
 }
 
-export async function scanMultipleImages(
-  images: Array<{ base64: string; mimeType: string }>
+const VALID_MEDIA = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+type MediaType = (typeof VALID_MEDIA)[number];
+
+export async function scanImages(
+  images: Array<{ base64: string; mimeType: string }>,
+  domain: ScanDomain = 'film_production'
 ): Promise<ScanResult> {
-  const content: Anthropic.Messages.ContentBlockParam[] = [];
-
-  for (const img of images) {
-    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
-    const mediaType = validTypes.includes(img.mimeType as any)
-      ? (img.mimeType as (typeof validTypes)[number])
-      : 'image/jpeg';
-
-    content.push({
-      type: 'image',
-      source: {
-        type: 'base64',
-        media_type: mediaType,
-        data: img.base64,
-      },
-    });
-  }
+  const content: Anthropic.Messages.ContentBlockParam[] = images.map((img) => ({
+    type: 'image',
+    source: {
+      type: 'base64',
+      media_type: VALID_MEDIA.includes(img.mimeType as MediaType)
+        ? (img.mimeType as MediaType)
+        : 'image/jpeg',
+      data: img.base64,
+    },
+  }));
 
   content.push({
     type: 'text',
-    text: `These ${images.length} images show different angles/sections of the same truck or equipment layout. Analyze ALL images together and provide a single comprehensive inventory. Avoid counting the same item twice if it appears in multiple images. Provide your response as JSON only.`,
+    text:
+      images.length === 1
+        ? 'Perform a complete inventory count of this image. Record every identifiable item with record_inventory.'
+        : `These ${images.length} images show different angles/sections of the same space. Build ONE deduplicated inventory across all of them and record it with record_inventory.`,
   });
 
   const response = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 8192,
-    system: SYSTEM_PROMPT,
+    model: MODEL,
+    max_tokens: 16384,
+    temperature: 0.2,
+    system: `${CORE_PROMPT}\n\n${DOMAIN_EXPERTISE[domain] || DOMAIN_EXPERTISE.general}`,
+    tools: [INVENTORY_TOOL],
+    tool_choice: { type: 'tool', name: 'record_inventory' },
     messages: [{ role: 'user', content }],
   });
 
-  const textBlock = response.content.find((b) => b.type === 'text');
-  if (!textBlock || textBlock.type !== 'text') {
-    throw new Error('No text response from AI');
+  const toolBlock = response.content.find(
+    (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use' && b.name === 'record_inventory'
+  );
+  if (!toolBlock) {
+    throw new Error('AI did not return a structured inventory');
   }
 
-  let jsonStr = textBlock.text.trim();
-  const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (jsonMatch) {
-    jsonStr = jsonMatch[1].trim();
-  }
+  return normalizeResult(toolBlock.input);
+}
 
-  const result: ScanResult = JSON.parse(jsonStr);
-  result.items = result.items.map((item) => ({
-    ...item,
-    confidence: Math.max(0, Math.min(1, item.confidence)),
-    quantity: Math.max(1, Math.round(item.quantity)),
-    condition: ['excellent', 'good', 'fair', 'damaged', 'unknown'].includes(item.condition)
-      ? item.condition
-      : 'unknown',
-  }));
-  result.totalItemCount = result.items.reduce((sum, item) => sum + item.quantity, 0);
+// Back-compat wrappers for existing call sites.
+export async function scanEquipmentImage(
+  imageBase64: string,
+  mimeType: string = 'image/jpeg',
+  domain: ScanDomain = 'film_production'
+): Promise<ScanResult> {
+  return scanImages([{ base64: imageBase64, mimeType }], domain);
+}
 
-  return result;
+export async function scanMultipleImages(
+  images: Array<{ base64: string; mimeType: string }>,
+  domain: ScanDomain = 'film_production'
+): Promise<ScanResult> {
+  return scanImages(images, domain);
 }
